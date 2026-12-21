@@ -1,4 +1,4 @@
-# Timer Repeater (NeoForge / Forge 1.20.1)
+# Timer Repeater (Fabric 1.20.1)
 
 A redstone repeater whose delay you can set to any value.
 
@@ -20,7 +20,7 @@ A redstone repeater whose delay you can set to any value.
    chmod +x gradlew
    JAVA_HOME=$(/usr/libexec/java_home -v 17) ./gradlew build
    ```
-3. Your mod: `build/libs/timerrepeater-1.20.1-1.0.0.jar` -> copy it into your `.minecraft/mods` folder.
+3. Your mod: `build/libs/timerrepeater-fabric-1.20.1-1.0.0.jar` -> copy it into your `.minecraft/mods` folder.
 
 ### Option B: let GitHub build it (no Java setup)
 1. Make a new GitHub repository and upload this whole folder (including the hidden `.github` folder).
@@ -31,4 +31,4 @@ A redstone repeater whose delay you can set to any value.
 ## Test in a dev game
 `./gradlew runClient` starts Minecraft with the mod loaded.
 
-Works on NeoForge 47.1.x for 1.20.1 and on Forge 47.1+ for 1.20.1.
+Needs Fabric Loader 0.14.21+ and Fabric API for 1.20.1. The NeoForge version is on the `neoforge` branch.

@@ -15,7 +15,7 @@ public class TimerRepeaterBlockEntity extends BlockEntity {
     private int delay = DEFAULT_DELAY;
 
     public TimerRepeaterBlockEntity(BlockPos pos, BlockState state) {
-        super(TimerRepeaterMod.TIMER_REPEATER_BE.get(), pos, state);
+        super(TimerRepeaterMod.TIMER_REPEATER_BE, pos, state);
     }
 
     public int getDelay() {

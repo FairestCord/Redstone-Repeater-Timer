@@ -1,6 +1,5 @@
 package com.preshale.timerrepeater;
 
-import com.preshale.timerrepeater.client.ClientAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -17,8 +16,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.ticks.TickPriority;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -91,7 +88,7 @@ public class TimerRepeaterBlock extends DiodeBlock implements EntityBlock {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientAccess.openTimerScreen(pos));
+            TimerRepeaterMod.openScreen.accept(pos); // set by the client entrypoint
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

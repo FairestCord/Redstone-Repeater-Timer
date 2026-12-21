@@ -1,55 +1,70 @@
 package com.preshale.timerrepeater;
 
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.minecraft.world.phys.Vec3;
 
-@Mod(TimerRepeaterMod.MODID)
-public class TimerRepeaterMod {
+import java.util.function.Consumer;
+
+public class TimerRepeaterMod implements ModInitializer {
     public static final String MODID = "timerrepeater";
+    public static final ResourceLocation SET_DELAY_PACKET = new ResourceLocation(MODID, "set_delay");
 
-    public static final DeferredRegister<Block> BLOCKS =
-            DeferredRegister.create(ForgeRegistries.BLOCKS, MODID);
-    public static final DeferredRegister<Item> ITEMS =
-            DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
-    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MODID);
+    public static final Block TIMER_REPEATER = Registry.register(BuiltInRegistries.BLOCK,
+            new ResourceLocation(MODID, "timer_repeater"),
+            new TimerRepeaterBlock(BlockBehaviour.Properties.copy(Blocks.REPEATER)));
 
-    public static final RegistryObject<Block> TIMER_REPEATER = BLOCKS.register("timer_repeater",
-            () -> new TimerRepeaterBlock(BlockBehaviour.Properties.copy(Blocks.REPEATER)));
-
-    public static final RegistryObject<Item> TIMER_REPEATER_ITEM = ITEMS.register("timer_repeater",
-            () -> new BlockItem(TIMER_REPEATER.get(), new Item.Properties()));
+    public static final Item TIMER_REPEATER_ITEM = Registry.register(BuiltInRegistries.ITEM,
+            new ResourceLocation(MODID, "timer_repeater"),
+            new BlockItem(TIMER_REPEATER, new Item.Properties()));
 
     @SuppressWarnings("DataFlowIssue")
-    public static final RegistryObject<BlockEntityType<TimerRepeaterBlockEntity>> TIMER_REPEATER_BE =
-            BLOCK_ENTITIES.register("timer_repeater",
-                    () -> BlockEntityType.Builder.of(TimerRepeaterBlockEntity::new, TIMER_REPEATER.get()).build(null));
+    public static final BlockEntityType<TimerRepeaterBlockEntity> TIMER_REPEATER_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            new ResourceLocation(MODID, "timer_repeater"),
+            BlockEntityType.Builder.of(TimerRepeaterBlockEntity::new, TIMER_REPEATER).build(null));
 
-    // NeoForge 47.1.x needs a no-argument constructor.
-    public TimerRepeaterMod() {
-        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-        BLOCKS.register(modBus);
-        ITEMS.register(modBus);
-        BLOCK_ENTITIES.register(modBus);
-        modBus.addListener(this::addToCreativeTab);
-        Network.register();
+    /** Opens the delay screen. Does nothing on a dedicated server; the client entrypoint replaces it. */
+    public static Consumer<BlockPos> openScreen = pos -> { };
+
+    @Override
+    public void onInitialize() {
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS)
+                .register(entries -> entries.accept(TIMER_REPEATER_ITEM));
+
+        // Client -> server: "set the timer repeater at pos to this many ticks".
+        ServerPlayNetworking.registerGlobalReceiver(SET_DELAY_PACKET, (server, player, handler, buf, sender) -> {
+            BlockPos pos = buf.readBlockPos();
+            int delay = buf.readVarInt();
+            server.execute(() -> applyDelay(player, pos, delay));
+        });
     }
 
-    private void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
-            event.accept(TIMER_REPEATER_ITEM.get());
+    private static void applyDelay(ServerPlayer player, BlockPos pos, int delay) {
+        if (delay < 1 || !player.getAbilities().mayBuild) return;
+        Level level = player.level();
+        if (!level.hasChunkAt(pos)) return;
+        // Must be within reach (8 blocks).
+        if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0) return;
+        if (level.getBlockEntity(pos) instanceof TimerRepeaterBlockEntity timer) {
+            timer.setDelay(delay);
+            player.displayClientMessage(Component.translatable("message.timerrepeater.set",
+                    delay, DelayParser.describe(delay)), true);
         }
     }
 }

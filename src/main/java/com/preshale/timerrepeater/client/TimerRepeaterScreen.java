@@ -1,7 +1,10 @@
 package com.preshale.timerrepeater.client;
 
 import com.preshale.timerrepeater.DelayParser;
-import com.preshale.timerrepeater.Network;
+import com.preshale.timerrepeater.TimerRepeaterMod;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -50,7 +53,10 @@ public class TimerRepeaterScreen extends Screen {
 
     private void confirm() {
         if (parsed > 0) {
-            Network.CHANNEL.sendToServer(new Network.SetDelayPacket(pos, parsed));
+            FriendlyByteBuf buf = PacketByteBufs.create();
+            buf.writeBlockPos(pos);
+            buf.writeVarInt(parsed);
+            ClientPlayNetworking.send(TimerRepeaterMod.SET_DELAY_PACKET, buf);
             onClose();
         }
     }

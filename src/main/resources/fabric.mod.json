@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "timerrepeater",
+  "version": "${version}",
+  "name": "Timer Repeater",
+  "description": "A redstone repeater with a custom delay. Right-click it to type any delay: ticks (40), seconds (2s), minutes (5m) or hours (1h).",
+  "authors": ["Preshale"],
+  "license": "MIT",
+  "icon": "assets/timerrepeater/textures/item/timer_repeater.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.preshale.timerrepeater.TimerRepeaterMod"],
+    "client": ["com.preshale.timerrepeater.client.TimerRepeaterClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
