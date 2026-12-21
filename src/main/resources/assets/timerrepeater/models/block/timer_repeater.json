@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/repeater_4tick",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "top": "timerrepeater:block/timer_repeater_top",
+    "particle": "timerrepeater:block/timer_repeater_top"
+  }
+}

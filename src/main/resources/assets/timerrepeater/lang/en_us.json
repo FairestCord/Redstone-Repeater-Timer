@@ -1,0 +1,9 @@
+{
+  "block.timerrepeater.timer_repeater": "Timer Repeater",
+  "screen.timerrepeater.title": "Timer Repeater Delay",
+  "screen.timerrepeater.input": "Delay",
+  "screen.timerrepeater.hint": "Ticks (40), seconds (2s), minutes (5m) or hours (1h)",
+  "screen.timerrepeater.preview": "%s ticks = %s",
+  "screen.timerrepeater.invalid": "Not a valid delay",
+  "message.timerrepeater.set": "Timer Repeater set to %s ticks (%s)"
+}

@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=south,powered=false": {
+      "model": "timerrepeater:block/timer_repeater"
+    },
+    "facing=south,powered=true": {
+      "model": "timerrepeater:block/timer_repeater_on"
+    },
+    "facing=west,powered=false": {
+      "model": "timerrepeater:block/timer_repeater",
+      "y": 90
+    },
+    "facing=west,powered=true": {
+      "model": "timerrepeater:block/timer_repeater_on",
+      "y": 90
+    },
+    "facing=north,powered=false": {
+      "model": "timerrepeater:block/timer_repeater",
+      "y": 180
+    },
+    "facing=north,powered=true": {
+      "model": "timerrepeater:block/timer_repeater_on",
+      "y": 180
+    },
+    "facing=east,powered=false": {
+      "model": "timerrepeater:block/timer_repeater",
+      "y": 270
+    },
+    "facing=east,powered=true": {
+      "model": "timerrepeater:block/timer_repeater_on",
+      "y": 270
+    }
+  }
+}
