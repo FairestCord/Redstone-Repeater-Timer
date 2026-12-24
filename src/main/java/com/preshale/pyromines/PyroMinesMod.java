@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -87,6 +88,9 @@ public class PyroMinesMod implements ModInitializer {
             settings.z = Math.max(pos.getZ() - 128, Math.min(pos.getZ() + 128, settings.z));
         }
         mine.setSettings(settings);
+        Vec3 o = mine.origin();
+        player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
+                "Pyro Mine saved - fires at %.2f %.2f %.2f", o.x, o.y, o.z)), true);
         if (testFire) mine.fire(level);
     }
 }

@@ -305,17 +305,24 @@ public class PyroMineScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // Semi-transparent panel instead of the full dark background, so you can watch Test fire.
-        g.fill(left - 8, top - 6, left + PANEL_W + 8, bottom + 28, 0xC0101018);
+        g.fill(left - 8, top - 6, left + PANEL_W + 8, bottom + 38, 0xC0101018);
         for (Label l : labels) g.drawString(font, l.text, l.x, l.y, 0xFFFFFF);
         if (swatch1Y >= 0) swatch(g, left + 132, swatch1Y, s.color1);
         if (swatch2Y >= 0) swatch(g, left + 132, swatch2Y, s.color2);
+        if (page == 0 && invalid.isEmpty()) {
+            double ox = s.absolute ? s.x : pos.getX() + 0.5 + s.x;
+            double oy = s.absolute ? s.y : pos.getY() + 0.4375 + s.y;
+            double oz = s.absolute ? s.z : pos.getZ() + 0.5 + s.z;
+            g.drawString(font, String.format(Locale.ROOT, "Fires from world position: %.2f  %.2f  %.2f", ox, oy, oz),
+                    left + 4, bottom + 26, 0xFFD060);
+        }
         if (peakY >= 0) {
             int peak = PyroEffects.peakTicks(s);
             g.drawString(font, "Sparks reach the top after ~" + peak + " ticks (" + String.format(Locale.ROOT, "%.1f", peak / 20.0) + "s).", left + 4, peakY + 1, 0xFFD060);
             g.drawString(font, "Use that time to vanish at the top. auto = fall back.", left + 4, peakY + 11, 0xA0A0A0);
         }
         if (!invalid.isEmpty()) {
-            g.drawCenteredString(font, "Fix the red fields to save", width / 2, bottom - 12, 0xFF5555);
+            g.drawCenteredString(font, "Fix the red fields to save", width / 2, bottom + 26, 0xFF5555);
         }
         super.render(g, mouseX, mouseY, partialTick);
     }
