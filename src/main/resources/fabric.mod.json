@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "pyromines",
+  "version": "${version}",
+  "name": "Pyro Mines",
+  "description": "Arena-style pyrotechnic mines. Power a Pyro Mine with redstone and it fires a burst you design: position, colours, height, spread, style, sound, duration, direction, smoke and light.",
+  "authors": ["Preshale"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.preshale.pyromines.PyroMinesMod"],
+    "client": ["com.preshale.pyromines.client.PyroMinesClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

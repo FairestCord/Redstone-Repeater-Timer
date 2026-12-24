@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "pyromines:block/pyro_mine"
+    },
+    "powered=true": {
+      "model": "pyromines:block/pyro_mine"
+    }
+  }
+}
