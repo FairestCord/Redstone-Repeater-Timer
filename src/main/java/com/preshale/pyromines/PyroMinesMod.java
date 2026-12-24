@@ -40,7 +40,10 @@ public class PyroMinesMod implements ModInitializer {
                     .mapColor(MapColor.METAL)
                     .strength(1.5f, 6.0f)
                     .sound(SoundType.METAL)
-                    .noOcclusion()));
+                    .noOcclusion()
+                    // Pass redstone through like a solid block (e.g. a command block),
+                    // so repeaters and dust on the far side get powered too.
+                    .isRedstoneConductor((state, level, pos) -> true)));
 
     public static final Item PYRO_MINE_ITEM = Registry.register(BuiltInRegistries.ITEM, id("pyro_mine"),
             new BlockItem(PYRO_MINE, new Item.Properties()));
