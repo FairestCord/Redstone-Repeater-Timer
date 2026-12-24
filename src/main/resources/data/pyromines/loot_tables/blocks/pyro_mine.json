@@ -16,6 +16,11 @@
                   "source": "Settings",
                   "target": "BlockEntityTag.Settings",
                   "op": "replace"
+                },
+                {
+                  "source": "MinePos",
+                  "target": "BlockEntityTag.MinePos",
+                  "op": "replace"
                 }
               ]
             }

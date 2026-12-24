@@ -111,6 +111,7 @@ public class PyroMineBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.put("Settings", settings.save());
+        tag.putLong("MinePos", worldPosition.asLong()); // lets a copied mine know it was moved
         long[] packed = new long[lights.size()];
         for (int i = 0; i < packed.length; i++) packed[i] = lights.get(i).asLong();
         tag.putLongArray("Lights", packed);
@@ -123,6 +124,20 @@ public class PyroMineBlockEntity extends BlockEntity {
         settings = new PyroSettings();
         if (tag.contains("Settings")) settings.load(tag.getCompound("Settings"));
         lights.clear();
+        lightsOffAt = -1;
+
+        BlockPos from = tag.contains("MinePos") ? BlockPos.of(tag.getLong("MinePos")) : worldPosition;
+        if (!from.equals(worldPosition)) {
+            // This data came from another mine (Ctrl + middle-click copy, a picked-up mine, or a pasted build).
+            // Move an absolute burst position by the same amount, so the copy fires from its own spot.
+            if (settings.absolute) {
+                settings.x += worldPosition.getX() - from.getX();
+                settings.y += worldPosition.getY() - from.getY();
+                settings.z += worldPosition.getZ() - from.getZ();
+            }
+            // The other mine's temporary lights are not ours to manage.
+            return;
+        }
         for (long l : tag.getLongArray("Lights")) lights.add(BlockPos.of(l));
         lightsOffAt = tag.contains("LightsOffAt") ? tag.getLong("LightsOffAt") : -1;
     }
