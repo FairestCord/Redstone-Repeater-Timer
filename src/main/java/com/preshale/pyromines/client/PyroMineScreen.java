@@ -312,7 +312,7 @@ public class PyroMineScreen extends Screen {
         if (peakY >= 0) {
             int peak = PyroEffects.peakTicks(s);
             g.drawString(font, "Sparks reach the top after ~" + peak + " ticks (" + String.format(Locale.ROOT, "%.1f", peak / 20.0) + "s).", left + 4, peakY + 1, 0xFFD060);
-            g.drawString(font, "Type that to vanish at the top, less for mid-air. \"auto\" = fall back down.", left + 4, peakY + 11, 0xA0A0A0);
+            g.drawString(font, "Use that time to vanish at the top. auto = fall back.", left + 4, peakY + 11, 0xA0A0A0);
         }
         if (!invalid.isEmpty()) {
             g.drawCenteredString(font, "Fix the red fields to save", width / 2, bottom - 12, 0xFF5555);
