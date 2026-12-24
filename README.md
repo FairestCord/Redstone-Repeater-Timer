@@ -18,7 +18,8 @@ Also in the Redstone Blocks creative tab.
 - Colour mode: Solid, Fade 1 -> 2, Mix 1 and 2, Rainbow. Colours are hex (FF2020) or use Preset.
 - Spark amount (%), Sound (or No sound), Volume (%)
 
-**Smoke & Light**
+**Burn-out, Smoke, Light**
+- Sparks burn out after: `auto` (sparks fall back down) or a time. The screen shows when the sparks reach the top; type that time and they fade away at the peak.
 - Smoke amount (0 = off), spread speed, how long it lasts
 - Light along the path (on/off) and its strength. Minecraft's own light is always white, so the
   coloured glow comes from the full-bright sparks; the light blocks light up the area around them.

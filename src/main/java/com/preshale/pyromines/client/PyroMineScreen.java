@@ -23,7 +23,7 @@ import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 
 public class PyroMineScreen extends Screen {
-    private static final String[] PAGES = {"Position & Shape", "Look & Sound", "Smoke & Light"};
+    private static final String[] PAGES = {"Position & Shape", "Look & Sound", "Burn-out, Smoke, Light"};
     private static final String[] PRESET_NAMES = {"Gold", "Red", "Orange", "White", "Silver", "Blue", "Cyan", "Green", "Purple", "Pink"};
     private static final int[] PRESETS = {0xFFC400, 0xFF2020, 0xFF7A00, 0xFFFFFF, 0xC8C8D8, 0x2060FF, 0x20E0FF, 0x30FF40, 0xB040FF, 0xFF50C0};
     private static final int PANEL_W = 340;
@@ -38,7 +38,7 @@ public class PyroMineScreen extends Screen {
     private final Set<String> invalid = new HashSet<>();
     private Button doneButton, testButton;
     private int left, top, bottom;
-    private int swatch1Y = -1, swatch2Y = -1;
+    private int swatch1Y = -1, swatch2Y = -1, peakY = -1;
 
     private record Label(String text, int x, int y) {}
 
@@ -52,7 +52,7 @@ public class PyroMineScreen extends Screen {
     protected void init() {
         labels.clear();
         invalid.clear();
-        swatch1Y = swatch2Y = -1;
+        swatch1Y = swatch2Y = peakY = -1;
         left = width / 2 - PANEL_W / 2;
         top = Math.max(6, height / 2 - 112);
 
@@ -137,6 +137,21 @@ public class PyroMineScreen extends Screen {
                 y += ROW_H;
             }
             default -> {
+                label("Sparks burn out after", lx, y);
+                box("burnOut", wx, y, ww, s.burnOut == 0 ? "auto" : String.valueOf(s.burnOut), text -> {
+                    String t = text.trim().toLowerCase(Locale.ROOT);
+                    if (t.equals("auto") || t.equals("0") || t.isEmpty()) {
+                        s.burnOut = 0;
+                        return true;
+                    }
+                    int ticks = TimeParser.parse(t, 1200);
+                    if (ticks < 1) return false;
+                    s.burnOut = ticks;
+                    return true;
+                });
+                y += ROW_H;
+                peakY = y;
+                y += ROW_H;
                 label("Smoke amount (%, 0 = off)", lx, y);
                 intBox("smoke", wx, y, ww, s.smoke, 0, 300, i -> s.smoke = i);
                 y += ROW_H;
@@ -153,7 +168,6 @@ public class PyroMineScreen extends Screen {
                 label("Light strength (1-15)", lx, y);
                 intBox("lightLevel", wx, y, ww, s.lightLevel, 1, 15, i -> s.lightLevel = i);
                 y += ROW_H;
-                y += ROW_H * 2;
             }
         }
 
@@ -295,6 +309,11 @@ public class PyroMineScreen extends Screen {
         for (Label l : labels) g.drawString(font, l.text, l.x, l.y, 0xFFFFFF);
         if (swatch1Y >= 0) swatch(g, left + 132, swatch1Y, s.color1);
         if (swatch2Y >= 0) swatch(g, left + 132, swatch2Y, s.color2);
+        if (peakY >= 0) {
+            int peak = PyroEffects.peakTicks(s);
+            g.drawString(font, "Sparks reach the top after ~" + peak + " ticks (" + String.format(Locale.ROOT, "%.1f", peak / 20.0) + "s).", left + 4, peakY + 1, 0xFFD060);
+            g.drawString(font, "Type that to vanish at the top, less for mid-air. \"auto\" = fall back down.", left + 4, peakY + 11, 0xA0A0A0);
+        }
         if (!invalid.isEmpty()) {
             g.drawCenteredString(font, "Fix the red fields to save", width / 2, bottom - 12, 0xFF5555);
         }

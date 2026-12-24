@@ -16,7 +16,7 @@ public class PyroMinesClient implements ClientModInitializer {
         ParticleFactoryRegistry.getInstance().register(PyroMinesMod.SPARK, sprites -> {
             PyroEffects.sparkSprites = sprites;
             return (type, level, x, y, z, xd, yd, zd) -> new PyroSparkParticle(level, x, y, z, xd, yd, zd,
-                    sprites, 0xFFC400, 0xFF3000, 30, 0.15f, 1f, 0.97f, false, true, false, 0);
+                    sprites, 0xFFC400, 0xFF3000, 30, 0.15f, 1f, 0.97f, false, true, false, false, 0);
         });
         ParticleFactoryRegistry.getInstance().register(PyroMinesMod.SMOKE, sprites -> {
             PyroEffects.smokeSprites = sprites;

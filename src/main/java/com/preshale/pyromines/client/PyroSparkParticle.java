@@ -15,12 +15,13 @@ public class PyroSparkParticle extends TextureSheetParticle {
     private final boolean twinkle;
     private final boolean whiteHot;
     private final boolean shrinkFast;
+    private final boolean fadeOut;
     private final int trailEvery;
 
     public PyroSparkParticle(ClientLevel level, double x, double y, double z,
                              double vx, double vy, double vz, SpriteSet sprites,
                              int color1, int color2, int life, float size, float gravity, float drag,
-                             boolean twinkle, boolean whiteHot, boolean shrinkFast, int trailEvery) {
+                             boolean twinkle, boolean whiteHot, boolean shrinkFast, boolean fadeOut, int trailEvery) {
         super(level, x, y, z);
         this.xd = vx;
         this.yd = vy;
@@ -40,6 +41,7 @@ public class PyroSparkParticle extends TextureSheetParticle {
         this.twinkle = twinkle;
         this.whiteHot = whiteHot;
         this.shrinkFast = shrinkFast;
+        this.fadeOut = fadeOut;
         this.trailEvery = trailEvery;
         this.hasPhysics = false;
         setSpriteFromAge(sprites);
@@ -71,12 +73,13 @@ public class PyroSparkParticle extends TextureSheetParticle {
             quadSize = t < 0.7f ? startSize : startSize * (1f - (t - 0.7f) / 0.3f * 0.8f);
         }
         alpha = (twinkle && t > 0.3f && random.nextInt(3) == 0) ? 0.12f : 1f;
+        if (fadeOut && t > 0.6f) alpha *= Math.max(0f, (1f - t) / 0.4f); // burn out smoothly
 
         if (trailEvery > 0 && age % trailEvery == 0) {
             Minecraft.getInstance().particleEngine.add(new PyroSparkParticle(level, x, y, z,
                     0, -0.01, 0, sprites, currentColor(), currentColor(),
                     5 + random.nextInt(6), startSize * 0.55f, 0.05f, 0.9f,
-                    false, false, false, 0));
+                    false, false, false, fadeOut, 0));
         }
     }
 

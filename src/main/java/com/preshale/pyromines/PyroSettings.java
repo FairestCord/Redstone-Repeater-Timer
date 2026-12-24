@@ -60,6 +60,7 @@ public class PyroSettings {
     public int color1 = 0xFFC400;
     public int color2 = 0xFF3000;
     public int sparks = 100;       // percent
+    public int burnOut = 0;        // ticks until sparks fade away; 0 = auto (they fall back down)
     // Sound
     public Sound sound = Sound.BOOM;
     public int volume = 100;       // percent
@@ -94,6 +95,7 @@ public class PyroSettings {
         color1 &= 0xFFFFFF;
         color2 &= 0xFFFFFF;
         sparks = Mth.clamp(sparks, 1, 300);
+        burnOut = Mth.clamp(burnOut, 0, 1200);
         volume = Mth.clamp(volume, 0, 400);
         smoke = Mth.clamp(smoke, 0, 300);
         smokeSpeed = Mth.clamp(smokeSpeed, 0, 10);
@@ -124,6 +126,7 @@ public class PyroSettings {
         t.putInt("Color1", color1);
         t.putInt("Color2", color2);
         t.putInt("Sparks", sparks);
+        t.putInt("BurnOut", burnOut);
         t.putString("Sound", sound.name());
         t.putInt("Volume", volume);
         t.putInt("Smoke", smoke);
@@ -150,6 +153,7 @@ public class PyroSettings {
         color1 = t.contains("Color1") ? t.getInt("Color1") : d.color1;
         color2 = t.contains("Color2") ? t.getInt("Color2") : d.color2;
         sparks = t.contains("Sparks") ? t.getInt("Sparks") : d.sparks;
+        burnOut = t.contains("BurnOut") ? t.getInt("BurnOut") : d.burnOut;
         sound = byName(Sound.values(), t.getString("Sound"), d.sound);
         volume = t.contains("Volume") ? t.getInt("Volume") : d.volume;
         smoke = t.contains("Smoke") ? t.getInt("Smoke") : d.smoke;

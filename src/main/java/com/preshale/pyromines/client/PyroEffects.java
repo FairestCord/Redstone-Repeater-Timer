@@ -122,19 +122,21 @@ public final class PyroEffects {
             int life = apexTicks + p.extraLife + rand.nextInt(10);
             if (s.style == Style.GERB) life = Math.max(4, (int) (apexTicks * 0.9) + p.extraLife + rand.nextInt(4));
             if (s.style == Style.FLAME) life = 15 + rand.nextInt(6); // reaches ~80-85% of the height, then burns out
+            boolean burn = s.burnOut > 0;
+            if (burn) life = burnOutLife();
             float size = p.size * (0.8f + rand.nextFloat() * 0.4f);
             double jx = (rand.nextDouble() - 0.5) * 0.15, jz = (rand.nextDouble() - 0.5) * 0.15;
             mc.particleEngine.add(new PyroSparkParticle(level,
                     origin.x + jx, origin.y, origin.z + jz,
                     d[0] * sp, d[1] * sp, d[2] * sp, sparkSprites,
                     colors[0], colors[1], life, size, p.gravity, p.drag,
-                    p.twinkle, p.whiteHot, p.shrinkFast, p.trail));
+                    p.twinkle, p.whiteHot, p.shrinkFast, burn, p.trail));
             // Mines throw a little falling glitter as well
             if (s.style == Style.MINE && rand.nextInt(3) == 0) {
                 double gs = sp * 0.85;
                 mc.particleEngine.add(new PyroSparkParticle(level, origin.x, origin.y, origin.z,
                         d[0] * gs, d[1] * gs, d[2] * gs, sparkSprites, colors[0], colors[1],
-                        life + 15, 0.08f, 0.6f, 0.96f, true, false, false, 0));
+                        burn ? burnOutLife() : life + 15, 0.08f, 0.6f, 0.96f, true, false, false, burn, 0));
             }
         }
 
@@ -152,6 +154,12 @@ public final class PyroEffects {
             float grey = 0.55f + rand.nextFloat() * 0.25f;
             mc.particleEngine.add(new PyroSmokeParticle(level, px, py, pz, vx, vy, vz, smokeSprites,
                     life, 0.6f + rand.nextFloat() * 0.4f, growth, grey));
+        }
+
+        /** Burn-out time with a little randomness so sparks don't all vanish on the same tick. */
+        int burnOutLife() {
+            int jitter = Math.max(1, s.burnOut / 6);
+            return Math.max(1, s.burnOut - jitter / 2 + rand.nextInt(jitter));
         }
 
         int[] pickColors() {
@@ -179,6 +187,13 @@ public final class PyroEffects {
                     dir[1] * ca + (u[1] * cb + v[1] * sb) * sa,
                     dir[2] * ca + (u[2] * cb + v[2] * sb) * sa};
         }
+    }
+
+    /** Ticks for this mine's sparks to reach the top of the burst (shown in the settings screen). */
+    public static int peakTicks(PyroSettings s) {
+        StyleParams p = StyleParams.of(s.style);
+        if (s.style == Style.FLAME) return 15;
+        return (int) solveSpeed(s.height, 0.04 * p.gravity, p.drag)[1];
     }
 
     /**
