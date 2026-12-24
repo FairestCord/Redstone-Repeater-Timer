@@ -9,7 +9,6 @@ Also in the Redstone Blocks creative tab.
 ## Settings (3 pages)
 **Position & Shape**
 - Coordinates: *Relative* (offset from the top of the mine) or *Absolute* (exact world X Y Z, use F3).
-  Absolute positions must be within 128 blocks of the mine.
 - Height (blocks), Spread (cone angle 0-90), Tilt (0 = straight up, 90 = sideways), Tilt towards (N, NE, E...)
 - Duration: how long it keeps firing. `1` = one instant hit; `20` or `1s` = one second.
 

@@ -82,11 +82,6 @@ public class PyroSettings {
         x = Mth.clamp(x, -30_000_000, 30_000_000);
         y = Mth.clamp(y, -2048, 2048);
         z = Mth.clamp(z, -30_000_000, 30_000_000);
-        if (!absolute) {
-            x = Mth.clamp(x, -128, 128);
-            y = Mth.clamp(y, -128, 128);
-            z = Mth.clamp(z, -128, 128);
-        }
         height = Mth.clamp(height, 0.5, 128);
         spread = Mth.clamp(spread, 0, 90);
         tilt = Mth.clamp(tilt, 0, 90);

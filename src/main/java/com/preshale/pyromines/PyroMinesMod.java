@@ -81,12 +81,7 @@ public class PyroMinesMod implements ModInitializer {
         if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0) return; // within 8 blocks
         if (!(level.getBlockEntity(pos) instanceof PyroMineBlockEntity mine)) return;
 
-        settings.clamp();
-        if (settings.absolute) { // keep the burst within 128 blocks of the mine
-            settings.x = Math.max(pos.getX() - 128, Math.min(pos.getX() + 128, settings.x));
-            settings.y = Math.max(pos.getY() - 128, Math.min(pos.getY() + 128, settings.y));
-            settings.z = Math.max(pos.getZ() - 128, Math.min(pos.getZ() + 128, settings.z));
-        }
+        settings.clamp(); // no distance limit: a mine can fire anywhere in the world, like a command block
         mine.setSettings(settings);
         Vec3 o = mine.origin();
         player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
