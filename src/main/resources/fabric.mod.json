@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "directorcam",
+  "version": "${version}",
+  "name": "Director Cam",
+  "description": "TV-style camera tools: saved shots you cut between with hotkeys, keyframed camera moves with FOV, roll and dolly zoom, live zoom, roll, handheld shake and crash zoom. Syncs with Replay Mod so moves render in your videos.",
+  "authors": ["Preshale"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.preshale.directorcam.DirectorCamClient"]
+  },
+  "mixins": ["directorcam.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "replaymod": "*"
+  }
+}
