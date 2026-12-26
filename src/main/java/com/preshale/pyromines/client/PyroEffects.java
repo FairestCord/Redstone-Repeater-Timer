@@ -22,9 +22,32 @@ public final class PyroEffects {
 
     private PyroEffects() {}
 
+    /** Set by Director Cam (if installed) so bursts can be recorded. */
+    public static java.util.function.Consumer<net.minecraft.nbt.CompoundTag> recorder = null;
+
     public static void start(Vec3 origin, PyroSettings settings, long seed) {
         if (ACTIVE.size() > 256) ACTIVE.remove(0);
         ACTIVE.add(new Burst(origin, settings, seed));
+        if (recorder != null) {
+            try {
+                net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+                tag.putDouble("X", origin.x);
+                tag.putDouble("Y", origin.y);
+                tag.putDouble("Z", origin.z);
+                tag.putLong("Seed", seed);
+                tag.put("Settings", settings.save());
+                recorder.accept(tag);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** Replays a recorded burst (used by Director Cam). Not recorded again. */
+    public static void startFromTag(net.minecraft.nbt.CompoundTag tag) {
+        PyroSettings s = new PyroSettings();
+        s.load(tag.getCompound("Settings"));
+        if (ACTIVE.size() > 256) ACTIVE.remove(0);
+        ACTIVE.add(new Burst(new Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z")), s, tag.getLong("Seed")));
     }
 
     public static void tick(Minecraft mc) {
