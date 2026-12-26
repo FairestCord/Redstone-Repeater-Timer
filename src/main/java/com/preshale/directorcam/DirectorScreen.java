@@ -3,6 +3,10 @@ package com.preshale.directorcam;
 import com.preshale.directorcam.DirectorData.Keyframe;
 import com.preshale.directorcam.DirectorData.Move;
 import com.preshale.directorcam.DirectorData.Shot;
+import com.preshale.directorcam.replay.Editor;
+import com.preshale.directorcam.replay.Recorder;
+import com.preshale.directorcam.replay.Recording;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -10,14 +14,18 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 public class DirectorScreen extends Screen {
-    private static final String[] TABS = {"Shots", "Moves", "Effects"};
+    private static final String[] TABS = {"Shots", "Moves", "Effects", "Record & Edit"};
     private static final int W = 370;
     private static final int ROW = 22;
     private static final int KF_PER_PAGE = 4;
@@ -42,8 +50,8 @@ public class DirectorScreen extends Screen {
         left = width / 2 - W / 2;
         top = Math.max(4, height / 2 - 128);
 
-        int tw = (W - 8) / 3;
-        for (int i = 0; i < 3; i++) {
+        int tw = (W - 12) / 4;
+        for (int i = 0; i < 4; i++) {
             final int idx = i;
             Button b = Button.builder(Component.literal(TABS[i]), x -> {
                 tab = idx;
@@ -57,7 +65,11 @@ public class DirectorScreen extends Screen {
         switch (tab) {
             case 0 -> shotsTab(y);
             case 1 -> movesTab(y);
-            default -> effectsTab(y);
+            case 2 -> effectsTab(y);
+            default -> {
+                if (Editor.isOpen()) editTab(y);
+                else recordTab(y);
+            }
         }
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
@@ -135,8 +147,9 @@ public class DirectorScreen extends Screen {
         addRenderableWidget(name);
         addRenderableWidget(Button.builder(Component.literal("Play"), b -> {
             m.sort();
-            data.save();
-            DirectorCam.playMove(data.selectedMove);
+            int idx = data.selectedMove;
+            onClose(); // close first: closing the screen returns the camera to you
+            DirectorCam.playMove(idx);
         }).bounds(left + 270, y, 100, 20).build());
 
         // Row 1: options
@@ -234,6 +247,230 @@ public class DirectorScreen extends Screen {
                 left + 4, ay + ROW + 6, 0xA0A0A0);
     }
 
+    // ---------------- Record & Edit ----------------
+
+    private static int recPage = 0;
+    private static int evPage = 0;
+    private static int pickShot = 0, pickMove = 0;
+    private Path confirmDelete;
+    private int barX, barY, barW;
+
+    private void recordTab(int y) {
+        boolean rec = Recorder.isRecording();
+        addRenderableWidget(Button.builder(Component.literal(rec ? "Stop recording" : "Start recording"), b -> {
+            Recorder.toggle();
+            rebuildWidgets();
+        }).bounds(left, y, 130, 20).build());
+        text(rec ? "Recording " + Hud.clock(Recorder.ticks() / 20.0) + " (key: F6)" : "Key: F6. Records everything within 96 blocks.",
+                left + 136, y + 6, rec ? 0xFF5050 : 0xA0A0A0);
+
+        List<Path> files = listRecordings();
+        int per = 6;
+        int pages = Math.max(1, (files.size() + per - 1) / per);
+        recPage = Math.min(recPage, pages - 1);
+        if (files.isEmpty()) text("No recordings yet.", left + 4, y + ROW + 6, 0x808080);
+        for (int r = 0; r < per; r++) {
+            int i = recPage * per + r;
+            if (i >= files.size()) break;
+            Path f = files.get(i);
+            int ry = y + ROW * (r + 1);
+            String name = f.getFileName().toString().replace(".dcr", "");
+            if (name.length() > 34) name = name.substring(0, 34) + "...";
+            int len = Recording.peekLength(f);
+            text(name, left + 4, ry + 6, 0xFFFFFF);
+            text(len < 0 ? "?" : Hud.clock(len / 20.0), left + 214, ry + 6, 0xA0FFA0);
+            Button open = Button.builder(Component.literal("Open"), b -> {
+                onClose();
+                Editor.open(f);
+            }).bounds(left + 262, ry, 50, 20).build();
+            open.active = !rec;
+            addRenderableWidget(open);
+            boolean confirming = f.equals(confirmDelete);
+            addRenderableWidget(Button.builder(Component.literal(confirming ? "Sure?" : "Delete"), b -> {
+                if (f.equals(confirmDelete)) {
+                    Editor.deleteRecording(f);
+                    confirmDelete = null;
+                } else {
+                    confirmDelete = f;
+                }
+                rebuildWidgets();
+            }).bounds(left + 316, ry, 54, 20).build());
+        }
+        int ay = y + ROW * (per + 1);
+        Button prev = Button.builder(Component.literal("<"), b -> {
+            recPage--;
+            rebuildWidgets();
+        }).bounds(left, ay, 20, 20).build();
+        prev.active = recPage > 0;
+        addRenderableWidget(prev);
+        text("Page " + (recPage + 1) + "/" + pages, left + 26, ay + 6, 0xFFFFFF);
+        Button next = Button.builder(Component.literal(">"), b -> {
+            recPage++;
+            rebuildWidgets();
+        }).bounds(left + 84, ay, 20, 20).build();
+        next.active = recPage < pages - 1;
+        addRenderableWidget(next);
+        addRenderableWidget(Button.builder(Component.literal("Open folder"), b -> {
+            try {
+                Files.createDirectories(Recorder.folder());
+            } catch (Exception ignored) {
+            }
+            Util.getPlatform().openFile(Recorder.folder().toFile());
+        }).bounds(left + 270, ay, 100, 20).build());
+        text("Open a recording in the same world it was made in.", left + 4, ay + ROW + 6, 0xA0A0A0);
+    }
+
+    private static List<Path> listRecordings() {
+        List<Path> out = new ArrayList<>();
+        try {
+            if (!Files.isDirectory(Recorder.folder())) return out;
+            try (Stream<Path> s = Files.list(Recorder.folder())) {
+                s.filter(p -> p.getFileName().toString().endsWith(".dcr")).forEach(out::add);
+            }
+            out.sort(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed());
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private void editTab(int y) {
+        Editor.Track tr = Editor.track();
+        // Row 0: timeline bar (click to jump), drawn in render()
+        barX = left;
+        barY = y + 2;
+        barW = W;
+        // Row 1: transport
+        y += ROW;
+        addRenderableWidget(Button.builder(Component.literal("<< 5s"), b -> Editor.nudge(-5)).bounds(left, y, 50, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(Editor.isPlaying() ? "Pause" : "Play"), b -> {
+            Editor.togglePlay();
+            rebuildWidgets();
+        }).bounds(left + 54, y, 60, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("5s >>"), b -> Editor.nudge(5)).bounds(left + 118, y, 50, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Speed " + Editor.fmtSpeed()), b -> {
+            Editor.cycleSpeed();
+            rebuildWidgets();
+        }).bounds(left + 172, y, 80, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Exit editor"), b -> {
+            Editor.close();
+            rebuildWidgets();
+        }).bounds(left + 270, y, 100, 20).build());
+
+        // Row 2: options
+        y += ROW;
+        int ow = (W - 8) / 3;
+        addRenderableWidget(CycleButton.<Boolean>builder(v -> Component.literal(v ? "Camera track: ON" : "Camera track: off (free)"))
+                .withValues(true, false).withInitialValue(tr.cameraTrack).displayOnlyValue()
+                .create(left, y, ow, 20, Component.literal("Track"), (b, v) -> {
+                    tr.cameraTrack = v;
+                    Editor.saveTrack();
+                }));
+        addRenderableWidget(CycleButton.<Boolean>builder(v -> Component.literal(v ? "Live world mobs: hidden" : "Live world mobs: shown"))
+                .withValues(true, false).withInitialValue(tr.hideLive).displayOnlyValue()
+                .create(left + ow + 4, y, ow, 20, Component.literal("Live"), (b, v) -> {
+                    tr.hideLive = v;
+                    Editor.saveTrack();
+                }));
+        addRenderableWidget(CycleButton.<Boolean>builder(v -> Component.literal(v ? "Name tags: shown" : "Name tags: hidden"))
+                .withValues(false, true).withInitialValue(tr.nameTags).displayOnlyValue()
+                .create(left + 2 * (ow + 4), y, ow, 20, Component.literal("Names"), (b, v) -> {
+                    tr.nameTags = v;
+                    Editor.saveTrack();
+                }));
+
+        // Row 3: add shot cut / move at the current time
+        y += ROW;
+        text("At " + Hud.clock(Editor.timeSeconds()) + ":", left + 4, y + 6, 0xFFD060);
+        addRenderableWidget(CycleButton.<Integer>builder(i -> Component.literal("Shot " + (i + 1)))
+                .withValues(0, 1, 2, 3, 4, 5, 6, 7, 8).withInitialValue(pickShot).displayOnlyValue()
+                .create(left + 74, y, 60, 20, Component.literal("Shot"), (b, v) -> pickShot = v));
+        addRenderableWidget(Button.builder(Component.literal("Add cut"), b -> {
+            Editor.addEvent("shot", pickShot);
+            rebuildWidgets();
+        }).bounds(left + 136, y, 60, 20).build());
+        addRenderableWidget(CycleButton.<Integer>builder(i -> Component.literal("Move " + (i + 1)))
+                .withValues(0, 1, 2, 3, 4, 5, 6, 7, 8).withInitialValue(pickMove).displayOnlyValue()
+                .create(left + 206, y, 64, 20, Component.literal("Move"), (b, v) -> pickMove = v));
+        addRenderableWidget(Button.builder(Component.literal("Add move"), b -> {
+            Editor.addEvent("move", pickMove);
+            rebuildWidgets();
+        }).bounds(left + 272, y, 98, 20).build());
+
+        // Row 4: crash zoom / free camera
+        y += ROW;
+        addRenderableWidget(Button.builder(Component.literal("Add crash zoom here"), b -> {
+            Editor.addEvent("crash", 0);
+            rebuildWidgets();
+        }).bounds(left, y, 150, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Add 'back to free camera' here"), b -> {
+            Editor.addEvent("free", 0);
+            rebuildWidgets();
+        }).bounds(left + 154, y, 216, 20).build());
+
+        // Rows 5-7: events
+        List<Editor.CamEvent> evs = tr.events;
+        int per = 3;
+        int pages = Math.max(1, (evs.size() + per - 1) / per);
+        evPage = Math.min(evPage, pages - 1);
+        if (evs.isEmpty()) text("No camera events yet. Pause where you want one and add it above.", left + 4, y + ROW + 6, 0x808080);
+        for (int r = 0; r < per; r++) {
+            int i = evPage * per + r;
+            if (i >= evs.size()) break;
+            Editor.CamEvent e = evs.get(i);
+            int ry = y + ROW * (r + 1);
+            text(Hud.clock(e.time), left + 4, ry + 6, 0xFFD060);
+            String d = Editor.describe(e);
+            if (d.length() > 36) d = d.substring(0, 36) + "...";
+            text(d, left + 62, ry + 6, 0xFFFFFF);
+            addRenderableWidget(Button.builder(Component.literal("Go to"), b -> {
+                Editor.seekSeconds(e.time);
+                rebuildWidgets();
+            }).bounds(left + 280, ry, 50, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("X"), b -> {
+                Editor.removeEvent(e);
+                rebuildWidgets();
+            }).bounds(left + 334, ry, 36, 20).build());
+        }
+
+        // Row 8: event pages
+        int ay = y + ROW * (per + 1);
+        Button prev = Button.builder(Component.literal("<"), b -> {
+            evPage--;
+            rebuildWidgets();
+        }).bounds(left, ay, 20, 20).build();
+        prev.active = evPage > 0;
+        addRenderableWidget(prev);
+        text("Events " + (evPage + 1) + "/" + pages, left + 26, ay + 6, 0xFFFFFF);
+        Button next = Button.builder(Component.literal(">"), b -> {
+            evPage++;
+            rebuildWidgets();
+        }).bounds(left + 96, ay, 20, 20).build();
+        next.active = evPage < pages - 1;
+        addRenderableWidget(next);
+        text("Close (K) to fly around freely. O = play/pause.", left + 124, ay + 6, 0xA0A0A0);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (tab == 3 && Editor.isOpen() && button == 0 && mx >= barX && mx <= barX + barW && my >= barY - 4 && my <= barY + 10) {
+            double frac = (mx - barX) / barW;
+            Editor.seekSeconds(frac * Editor.lengthSeconds());
+            rebuildWidgets();
+            return true;
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        boolean typing = getFocused() instanceof EditBox;
+        if (!typing && DirectorCamClient.open != null && DirectorCamClient.open.matches(keyCode, scanCode)) {
+            onClose(); // K closes the screen too
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
     // ---------------- Effects ----------------
 
     private void effectsTab(int y) {
@@ -292,6 +529,19 @@ public class DirectorScreen extends Screen {
         // see-through panel so you can watch the camera while you work
         g.fill(left - 8, top - 4, left + W + 8, top + 26 + ROW * 9 + 28, 0xC0101018);
         for (Text t : texts) g.drawString(font, t.text, t.x, t.y, t.color);
+        if (tab == 3 && Editor.isOpen()) {
+            double len = Math.max(0.05, Editor.lengthSeconds());
+            double t = Editor.seconds(partialTick);
+            g.fill(barX, barY, barX + barW, barY + 6, 0xFF404048);
+            int px = barX + (int) (barW * Math.min(1, t / len));
+            g.fill(barX, barY, px, barY + 6, 0xFFE0A020);
+            for (Editor.CamEvent e : Editor.track().events) {
+                int ex = barX + (int) (barW * Math.min(1, e.time / len));
+                g.fill(ex, barY - 2, ex + 1, barY + 8, "crash".equals(e.type) ? 0xFFFF4040 : "move".equals(e.type) ? 0xFF40E0FF : 0xFFFFE060);
+            }
+            g.fill(px - 1, barY - 3, px + 1, barY + 9, 0xFFFFFFFF);
+            g.drawString(font, Hud.clock(t) + " / " + Hud.clock(len) + "  (click the bar to jump)", barX, barY + 9, 0xFFFFFF);
+        }
         super.render(g, mouseX, mouseY, partialTick);
     }
 
@@ -299,6 +549,7 @@ public class DirectorScreen extends Screen {
     public void onClose() {
         for (Move m : data.moves) m.sort();
         data.save();
+        DirectorCam.stop(); // closing the screen always brings the camera back to you
         super.onClose();
     }
 

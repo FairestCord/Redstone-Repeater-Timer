@@ -3,6 +3,7 @@ package com.preshale.directorcam;
 import com.preshale.directorcam.DirectorData.Keyframe;
 import com.preshale.directorcam.DirectorData.Move;
 import com.preshale.directorcam.DirectorData.Shot;
+import com.preshale.directorcam.replay.Editor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -30,16 +31,17 @@ public final class DirectorCam {
     // ---- move ----
     private static Move activeMove;
     private static double moveStart;
-    private static boolean moveReplay;     // pinned to replay time?
-    private static Vec3 dollyTarget;
-    private static double dollyD0;
-    private static float dollyFov0;
+    private static Dolly activeDolly;
 
-    // ---- crash zooms: {startTime, replay?1:0, held?1:0} ----
+    /** What a dolly zoom keeps fixed: the subject point, its first distance and FOV. */
+    public record Dolly(Vec3 target, double d0, float fov0) {}
+
+    // ---- live crash zooms: {startTime, held?1:0} ----
     private static final List<double[]> crashes = new ArrayList<>();
 
     // ---- results for the current frame (read by the mixins) ----
     public static View frameView;              // camera override for this frame, or null
+    public static boolean frameDetach;         // show your own player (live shots), not in the editor
     public static float frameYawOff, framePitchOff;
     public static float frameRoll;
     public static double frameZoom = 1;
@@ -57,38 +59,26 @@ public final class DirectorCam {
 
     /** Called once per frame, before the world is drawn. */
     public static void beginFrame(float partial) {
-        double replayNow = ReplayClock.seconds(partial);
-        boolean inReplay = !Double.isNaN(replayNow);
-        double moveNow = inReplay ? replayNow : realNow();
-
+        double now = realNow();
         View view = null;
 
+        // 1. a move started live with its key
         if (activeMove != null) {
-            if (moveReplay != inReplay) {
-                activeMove = null; // left/entered a replay: drop it
+            double sec = now - moveStart;
+            double dur = activeMove.duration();
+            if (sec <= dur || activeMove.holdEnd) {
+                view = sample(activeMove, Math.min(sec, dur));
+                if (view != null && activeMove.dolly && activeDolly != null) view = applyDolly(view, activeDolly);
             } else {
-                double s = moveNow - moveStart;
-                double dur = activeMove.duration();
-                if (s < 0) {
-                    view = null; // replay is before the move's start
-                } else if (s <= dur || activeMove.holdEnd) {
-                    view = sample(activeMove, Math.min(s, dur));
-                    if (view != null && activeMove.dolly && dollyTarget != null) {
-                        double d = Math.max(0.05, view.pos().distanceTo(dollyTarget));
-                        double half = Math.toRadians(dollyFov0) / 2;
-                        float fov = (float) Math.toDegrees(2 * Math.atan(Math.tan(half) * dollyD0 / d));
-                        view = new View(view.pos(), view.yaw(), view.pitch(), view.roll(), Mth.clamp(fov, 1f, 170f));
-                    }
-                } else if (!inReplay) {
-                    activeMove = null; // finished: back to the player
-                }
+                activeMove = null; // finished: back to the player
             }
         }
 
+        // 2. a shot cut to live
         if (view == null && activeShot != null) {
             View target = View.of(activeShot);
             double T = data.settings.transition;
-            double e = realNow() - transStart;
+            double e = now - transStart;
             if (transFrom != null && T > 0 && e < T) {
                 double k = e / T;
                 k = k * k * (3 - 2 * k);
@@ -97,18 +87,23 @@ public final class DirectorCam {
                 view = target;
             }
         }
+        boolean live = view != null;
+
+        // 3. the editor's camera timeline
+        boolean editor = Editor.isOpen();
+        double editorSec = editor ? Editor.seconds(partial) : 0;
+        if (view == null && editor) view = Editor.cameraView(editorSec);
 
         frameView = view;
+        frameDetach = live && !editor;
         frameFov = view != null ? view.fov() : Float.NaN;
 
-        // live roll + shot/move roll
         float liveRoll = Mth.lerp(partial, rollPrev, roll);
         float r = liveRoll + (view != null ? view.roll() : 0);
 
-        // handheld shake
         frameYawOff = framePitchOff = 0;
         if (shake && data.settings.shakeStrength > 0) {
-            double t = (inReplay ? replayNow : realNow()) * data.settings.shakeSpeed * 2.0;
+            double t = (editor ? editorSec : now) * data.settings.shakeSpeed * 2.0;
             double a = data.settings.shakeStrength;
             frameYawOff = (float) (a * noise(t, 0.0));
             framePitchOff = (float) (a * 0.7 * noise(t, 11.3));
@@ -117,7 +112,9 @@ public final class DirectorCam {
         frameRoll = r;
 
         double zoom = Math.exp(Mth.lerp(partial, zoomLogPrev, zoomLog));
-        frameZoom = zoom * crashFactor(inReplay, moveNow);
+        zoom *= liveCrashFactor(now);
+        if (editor) zoom *= Editor.crashFactor(editorSec);
+        frameZoom = zoom;
     }
 
     /** Current live zoom (log), for remembering the FOV of the current view. */
@@ -129,38 +126,35 @@ public final class DirectorCam {
         return Math.sin(t * 1.7 + seed) * 0.55 + Math.sin(t * 3.3 + seed * 1.9) * 0.3 + Math.sin(t * 7.9 + seed * 3.1) * 0.15;
     }
 
-    private static double crashFactor(boolean inReplay, double now) {
+    /** Zoom multiplier e seconds after a crash zoom started (held = stay zoomed in). */
+    public static double crashValue(double e, boolean held) {
         DirectorData.Settings s = data.settings;
         double amount = Mth.clamp(s.crashAmount, 2, 100) / 100.0;
+        if (e < 0) return 1;
+        if (e < s.crashIn) {
+            double k = e / Math.max(0.001, s.crashIn);
+            k = 1 - (1 - k) * (1 - k); // fast start, soft landing
+            return 1 + (amount - 1) * k;
+        }
+        if (held || e < s.crashIn + s.crashHold || s.crashOut <= 0) return amount;
+        if (e < s.crashIn + s.crashHold + s.crashOut) {
+            double k = (e - s.crashIn - s.crashHold) / s.crashOut;
+            k = k * k * (3 - 2 * k);
+            return amount + (1 - amount) * k;
+        }
+        return 1;
+    }
+
+    private static double liveCrashFactor(double now) {
+        DirectorData.Settings s = data.settings;
         double f = 1;
-        crashes.removeIf(c -> (c[1] == 1) != inReplay);
-        for (double[] c : crashes) {
-            double e = now - c[0];
-            if (e < 0) continue;
-            double v;
-            if (e < s.crashIn) {
-                double k = e / Math.max(0.001, s.crashIn);
-                k = 1 - (1 - k) * (1 - k); // fast start, soft landing
-                v = 1 + (amount - 1) * k;
-            } else if (c[2] == 1 || e < s.crashIn + s.crashHold) {
-                v = amount;
-            } else if (s.crashOut > 0 && e < s.crashIn + s.crashHold + s.crashOut) {
-                double k = (e - s.crashIn - s.crashHold) / s.crashOut;
-                k = k * k * (3 - 2 * k);
-                v = amount + (1 - amount) * k;
-            } else {
-                v = 1;
-            }
-            f = Math.min(f, v);
-        }
-        if (!inReplay) { // tidy up finished live ones
-            crashes.removeIf(c -> c[2] == 0 && now - c[0] > s.crashIn + s.crashHold + s.crashOut + 0.1);
-        }
+        for (double[] c : crashes) f = Math.min(f, crashValue(now - c[0], c[1] == 1));
+        crashes.removeIf(c -> c[1] == 0 && now - c[0] > s.crashIn + s.crashHold + s.crashOut + 0.1);
         return f;
     }
 
     /** Camera position along a move at time s (seconds). */
-    static View sample(Move m, double s) {
+    public static View sample(Move m, double s) {
         List<Keyframe> k = m.keyframes;
         int n = k.size();
         if (n == 0) return null;
@@ -228,17 +222,15 @@ public final class DirectorCam {
             say(m.name + " needs at least 2 keyframes");
             return;
         }
-        double replayNow = ReplayClock.seconds(0);
-        moveReplay = !Double.isNaN(replayNow);
-        moveStart = moveReplay ? replayNow : realNow();
+        moveStart = realNow();
         activeMove = m;
         activeShot = null;
-        dollyTarget = null;
-        if (m.dolly) setupDolly(m);
-        say("Playing " + m.name + (moveReplay ? " (pinned to the replay at " + String.format(java.util.Locale.ROOT, "%.2f", replayNow) + "s)" : ""));
+        activeDolly = m.dolly ? setupDolly(m) : null;
+        say("Playing " + m.name);
     }
 
-    private static void setupDolly(Move m) {
+    /** Finds what the first keyframe looks at, for a dolly zoom. */
+    public static Dolly setupDolly(Move m) {
         Keyframe k = m.keyframes.get(0);
         Vec3 from = new Vec3(k.x, k.y, k.z);
         Vec3 dir = Vec3.directionFromRotation(k.pitch, k.yaw);
@@ -249,9 +241,15 @@ public final class DirectorCam {
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
             if (hit.getType() != HitResult.Type.MISS) d0 = Math.max(1, hit.getLocation().distanceTo(from));
         }
-        dollyD0 = d0;
-        dollyFov0 = k.fov;
-        dollyTarget = from.add(dir.scale(d0));
+        return new Dolly(from.add(dir.scale(d0)), d0, k.fov);
+    }
+
+    /** FOV that keeps the dolly subject the same size from this position. */
+    public static View applyDolly(View v, Dolly d) {
+        double dist = Math.max(0.05, v.pos().distanceTo(d.target()));
+        double half = Math.toRadians(d.fov0()) / 2;
+        float fov = (float) Math.toDegrees(2 * Math.atan(Math.tan(half) * d.d0() / dist));
+        return new View(v.pos(), v.yaw(), v.pitch(), v.roll(), Mth.clamp(fov, 1f, 170f));
     }
 
     public static void stop() {
@@ -263,15 +261,13 @@ public final class DirectorCam {
     }
 
     public static void crashZoom() {
-        double replayNow = ReplayClock.seconds(0);
-        boolean inReplay = !Double.isNaN(replayNow);
-        double now = inReplay ? replayNow : realNow();
+        double now = realNow();
         if (data.settings.crashOut <= 0) {
-            // toggle: press to zoom in and stay, press again to snap back
-            if (crashes.removeIf(c -> c[2] == 1)) return;
-            crashes.add(new double[]{now, inReplay ? 1 : 0, 1});
+            // press to zoom in and stay, press again to snap back
+            if (crashes.removeIf(c -> c[1] == 1)) return;
+            crashes.add(new double[]{now, 1});
         } else {
-            crashes.add(new double[]{now, inReplay ? 1 : 0, 0});
+            crashes.add(new double[]{now, 0});
         }
     }
 

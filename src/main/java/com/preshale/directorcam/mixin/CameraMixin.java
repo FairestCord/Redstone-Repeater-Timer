@@ -34,7 +34,7 @@ public abstract class CameraMixin {
         if (v != null) {
             setPosition(v.pos());
             setRotation(v.yaw(), v.pitch());
-            this.detached = true; // draws your own player when the camera is away from you
+            if (DirectorCam.frameDetach) this.detached = true; // draws your own player (not in the editor)
         }
         // remember the clean camera (before shake) for "save current view"
         DirectorCam.lastPos = getPosition();

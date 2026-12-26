@@ -43,6 +43,6 @@ public abstract class GameRendererMixin {
     /** Hide your hand/held item while the camera is on a shot or move. */
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void directorcam$hideHand(PoseStack poseStack, Camera camera, float partialTick, CallbackInfo ci) {
-        if (DirectorCam.data != null && DirectorCam.frameView != null) ci.cancel();
+        if (DirectorCam.data != null && (DirectorCam.frameView != null || com.preshale.directorcam.replay.Editor.isOpen())) ci.cancel();
     }
 }

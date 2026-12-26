@@ -28,5 +28,11 @@
   "key.directorcam.shot8": "Cut to shot 8",
   "key.directorcam.move8": "Play move 8",
   "key.directorcam.shot9": "Cut to shot 9",
-  "key.directorcam.move9": "Play move 9"
+  "key.directorcam.move9": "Play move 9",
+  "key.directorcam.record": "Start/stop recording",
+  "key.directorcam.editor_play": "Editor: play/pause",
+  "key.directorcam.editor_back": "Editor: back 1s (Shift = 5s)",
+  "key.directorcam.editor_forward": "Editor: forward 1s (Shift = 5s)",
+  "key.directorcam.editor_slower": "Editor: slower",
+  "key.directorcam.editor_faster": "Editor: faster"
 }
